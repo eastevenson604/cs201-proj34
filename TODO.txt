@@ -7,10 +7,12 @@ TODO:
 - Main simulation
 { Time stepping
 Random patient arrival
-Doctors seeing patients }
+Doctors seeing patients
+Handling discharged patients without a B-Tree delete
+ }
 
-- Priority queue (heap) for patients  [ Elias ]
-- Patient and Doctor data sets
+- Priority queue (heap) for patients 
+- Patient and Doctor data sets [ Elias ]
 - Patient queue position and wait time estimate visual component
 - Makefile
 - UML class diagram
