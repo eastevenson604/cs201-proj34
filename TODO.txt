@@ -1,0 +1,17 @@
+** Put your name next to whatever you're currently working on so 
+that we don't have multiple people working on the same thing. Add 
+more things or break tasks into subtasks as you see fit. **
+
+TODO:
+
+- Main simulation
+{ Time stepping
+Random patient arrival
+Doctors seeing patients }
+
+- Priority queue (heap) for patients  [ Elias ]
+- Patient and Doctor data sets
+- Patient queue position and wait time estimate visual component
+- Makefile
+- UML class diagram
+- Report
