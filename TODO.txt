@@ -10,7 +10,5 @@ TODO:
  }
 
 - Patient and Doctor data sets [ Elias ]
-- Patient queue position and wait time estimate visual component [Zane]
-- Makefile
 - UML class diagram
 - Report
