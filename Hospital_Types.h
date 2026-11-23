@@ -12,6 +12,9 @@ struct Patient { //Patient data type
     int conditionLevel;    // 0 -> 10, healthy -> critical
     int arrivalTime;     // time done as 0 -> 24
     int timeLimitToCritical;
+    bool beingTreated = false;
+    std::string assignedDoctorName;
+    std::string assignedDoctorDob;
 
     // Composite key comparison for B-Tree ordering and lookup
     bool operator<(const Patient& other) const {
@@ -32,7 +35,10 @@ struct Doctor { //Doctor data type
     int skillLevel;        //skill level for faster treatment time. 3 -> 1 hour, 2 -> 2 hours, 1 -> 3 hours?
     int shiftStart;        //when doctor starts and stops. run as 0 -> 24
     int shiftEnd;
-    bool isBusy = false; 
+    bool isBusy = false;
+    std::string currentPatientName;
+    int currentPatientAge = 0;
+    std::string currentPatientDob; 
 
     bool operator<(const Doctor& other) const {
         return std::tie(name, age, dob) < std::tie(other.name, other.age, other.dob);
