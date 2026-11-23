@@ -133,6 +133,27 @@ public:
     size_t getActiveCount() const { return activePatients.size(); }
     size_t getDischargedCount() const { return dischargedPatients.size(); }
 
+    // Read-only views used by the GUI
+    const std::vector<Doctor>& getDoctors() const { return doctorRoster; }
+    const std::vector<Patient>& getActivePatients() const { return activePatients; }
+    const std::vector<Patient>& getDischargedPatients() const { return dischargedPatients; }
+    const std::vector<Patient>& getScheduledPatients() const { return scheduledPool; }
+
+    // Waiting patients in queue priority order (front of the queue first), with current data
+    std::vector<Patient> getWaitingInOrder() const {
+        std::vector<Patient> out;
+        auto copy = waitQueue;
+        while (!copy.empty()) {
+            const Patient& top = copy.top();
+            int idx = findPatientIndex(top.name, top.age, top.dob);
+            if (idx != -1 && !activePatients[idx].beingTreated) {
+                out.push_back(activePatients[idx]);
+            }
+            copy.pop();
+        }
+        return out;
+    }
+
     void step() {
         std::cout << "\n=== Time Step: Hour " << currentHour << " ===\n";
 
