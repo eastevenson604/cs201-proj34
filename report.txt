@@ -4,6 +4,16 @@ Project by Elias Stevenson, Zane Turkson-Ocran, and Caleb Lange
 
 1. How does your simulation work? Provide an example, describe the visual component
 
+First, doctor and patient data are stored in a B-Tree with a t of 3. Keys are made by tuple(name, age, dob).
+Patients are discharged at conditionLevel = 0, but remain indexed for audit lookup later.
+
+Waiting patients are prioritized dynamically inside a max-heap priority queue using the comparator PatientPriorityCompare.
+It sorts first on condition level, 1 being the lowest and 10 the highest.
+Then it picks the one with the shorter time limit.
+Lastly, it picks the one who arrived first.
+
+Time steps forward 1 hour per press. In that time, treated patients decrease condition by 2x doctor skill level,
+Patients at condition 0 are discharged and doctors are freed up, if a shift ends, their patients go back into the pool,
 
 
 2. For your B-Tree, what value of t was chosen, and why?
@@ -18,6 +28,6 @@ In short, we chose t since it comfortably fits our data sizes of 8 and 15 withou
 
 3. What was each team members contribution?
 
-Elias Stevenson : Github Management, Project Management + Role Assignment, Patient + Doctor Generation
-Zane Turkson-Ocran : Data creation, Simulation.h, SFML Visual Aspect
-Caleb Lange : BTree, Patient + Doctor data type, CSVLoader, Making this report
+Elias Stevenson : Github Management, Project Management + Role Assignment, Patient + Doctor Generation, Testing
+Zane Turkson-Ocran : Data creation, Simulation Programming, SFML Visual Aspect, Bug Fixing
+Caleb Lange : BTree Implementation, Patient + Doctor data type, CSVLoader, Making this report, UML
