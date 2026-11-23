@@ -1,0 +1,23 @@
+CS 201 - 002
+Professor: Don Yessick
+Project by Elias Stevenson, Zane Turkson-Ocran, and Caleb Lange
+
+1. How does your simulation work? Provide an example, describe the visual component
+
+
+
+2. For your B-Tree, what value of t was chosen, and why?
+
+For the B-tree, a t of 3 was chosen. This gives each node a minimum of 3 children and a maximum of 6.
+We chose this value t since our doctor data file has 8 entries, and our patient data has 15 values.
+With a t of 3, at a height of 0 (just the root and leaf nodes), we get 5 keys. With a height of 1 (root -> internal node -> leaf nodes), we get 35 keys.
+Our data comfortably fits in height = 1, t = 3 which allows us to confidently test the functionality of the B-Tree.
+If t were larger, say a value of 5, it could fit all of our doctor data with height 0, which doesn't really show the full functionality of the B-Tree.
+If t were smaller, say a value of 2, it would require additional height to fit the patient data, which would make verifying it difficult.
+In short, we chose t since it comfortably fits our data sizes of 8 and 15 without making the B-Tree obsolete, nor overcomplicating things.
+
+3. What was each team members contribution?
+
+Elias Stevenson : Github Management, Project Management + Role Assignment, Patient + Doctor Generation
+Zane Turkson-Ocran : Data creation, Simulation.h, SFML Visual Aspect
+Caleb Lange : BTree, Patient + Doctor data type, CSVLoader, Making this report
