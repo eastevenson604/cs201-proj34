@@ -4,6 +4,7 @@
 *.obj
 hospital
 hospital_gui
+build-*/
 
 # Runtime DLLs copied next to the exe (SFML + MinGW runtime)
 *.dll
