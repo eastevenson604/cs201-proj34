@@ -29,9 +29,9 @@ int random_int(int min, int max) {
 
 Patient generatePatient() {
     Patient newPatient;
-	newPatient.name.append(firstNames[random_int(1, 12)]);
+	newPatient.name.append(firstNames[random_int(0, static_cast<int>(firstNames.size()) - 1)]);
 	newPatient.name.append(" ");
-	newPatient.name.append(lastNames[random_int(1, 12)]);
+	newPatient.name.append(lastNames[random_int(0, static_cast<int>(lastNames.size()) - 1)]);
 	
 	int year = random_int(1926, 2026); // generate birthdate in three parts
 	int month = random_int(1, 12);
@@ -53,9 +53,9 @@ Patient generatePatient() {
 // Function that creates a new Doctor with random attributes.
 Doctor generateDoctor() {
     Doctor newDoctor;
-	newDoctor.name.append(firstNames[random_int(1, 12)]);
+	newDoctor.name.append(firstNames[random_int(0, static_cast<int>(firstNames.size()) - 1)]);
 	newDoctor.name.append(" ");
-	newDoctor.name.append(lastNames[random_int(1, 12)]);
+	newDoctor.name.append(lastNames[random_int(0, static_cast<int>(lastNames.size()) - 1)]);
 	
 	int year = random_int(1956, 1996); // generate birthdate in three parts, 30 - 70 y/o for doctors
 	int month = random_int(1, 12);

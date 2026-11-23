@@ -251,12 +251,6 @@ public:
         }
 
         int extraArrivals = randomArrivalCount();
-        static const char* sampleNames[] = {
-            "Jordan Taylor", "Morgan Lee", "Casey Rivera", "Riley Patel", "Taylor Brooks"
-        };
-        static const char* sampleDobs[] = {
-            "1994-04-12", "1988-11-23", "2001-01-09", "1979-07-18", "1996-09-29"
-        };
         for (int i = 0; i < extraArrivals; i++) {
             Patient p = generatePatient();
             admitPatient(p);

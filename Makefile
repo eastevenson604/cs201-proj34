@@ -2,11 +2,11 @@ CXX = g++
 CXXFLAGS = -std=c++17 -Wall -Wextra -g
 TARGET = hospital
 SRC = hospital.cpp
-HEADERS = BTree.h Hospital_Types.h CSVLoader.h Simulation.h WaitEstimator.h
+HEADERS = BTree.h Hospital_Types.h CSVLoader.h Person_Generator.h Simulation.h WaitEstimator.h
 
 # ---- SFML GUI ----
-# Point SFML_DIR at your SFML 2.6 install if it isn't on the default search path,
-# e.g.  make gui SFML_DIR=C:/SFML-2.6.1
+# Supports SFML 2.6 and 3.x. Point SFML_DIR at an install if it isn't on the default search path,
+# e.g.  make gui SFML_DIR=C:/SFML-3.0.0
 GUI_TARGET = hospital_gui
 GUI_SRC = HospitalGUI.cpp
 SFML_LIBS = -lsfml-graphics -lsfml-window -lsfml-system

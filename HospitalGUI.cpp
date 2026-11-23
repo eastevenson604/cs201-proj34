@@ -91,8 +91,20 @@ struct Line {
     unsigned size;
 };
 
+struct GuiRect {
+    float left;
+    float top;
+    float width;
+    float height;
+
+    bool contains(sf::Vector2f point) const {
+        return point.x >= left && point.x < left + width &&
+               point.y >= top && point.y < top + height;
+    }
+};
+
 struct HitRow {
-    sf::FloatRect rect;
+    GuiRect rect;
     bool doctor;
     std::string name;
 };
@@ -102,15 +114,15 @@ public:
     App(sf::RenderWindow& w, const sf::Font& f, HospitalSimulation& s,
         BTree<Patient>& pt, BTree<Doctor>& dt)
         : window(w), font(f), sim(s), patientTree(pt), doctorTree(dt) {
-        stepBtn = sf::FloatRect(WIN_W - 220.f, 14.f, 96.f, 34.f);
-        playBtn = sf::FloatRect(WIN_W - 112.f, 14.f, 96.f, 34.f);
+        stepBtn = {WIN_W - 220.f, 14.f, 96.f, 34.f};
+        playBtn = {WIN_W - 112.f, 14.f, 96.f, 34.f};
 
         rightX = 908.f;
         rightW = WIN_W - 16.f - rightX;
-        patientTab = sf::FloatRect(rightX + 12.f, PANEL_Y + 44.f, 100.f, 28.f);
-        doctorTab = sf::FloatRect(rightX + 116.f, PANEL_Y + 44.f, 100.f, 28.f);
-        searchBox = sf::FloatRect(rightX + 12.f, PANEL_Y + 82.f, rightW - 112.f, 34.f);
-        searchBtn = sf::FloatRect(rightX + rightW - 92.f, PANEL_Y + 82.f, 80.f, 34.f);
+        patientTab = {rightX + 12.f, PANEL_Y + 44.f, 100.f, 28.f};
+        doctorTab = {rightX + 116.f, PANEL_Y + 44.f, 100.f, 28.f};
+        searchBox = {rightX + 12.f, PANEL_Y + 82.f, rightW - 112.f, 34.f};
+        searchBtn = {rightX + rightW - 92.f, PANEL_Y + 82.f, 80.f, 34.f};
 
         sim.step();  // admit hour-0 arrivals so the board isn't empty
         refresh();
@@ -120,8 +132,12 @@ public:
         sf::Clock clock;
         float accumulated = 0.f;
         while (window.isOpen()) {
+#if SFML_VERSION_MAJOR >= 3
+            while (const auto event = window.pollEvent()) handleEvent(*event);
+#else
             sf::Event e;
             while (window.pollEvent(e)) handleEvent(e);
+#endif
 
             float dt = clock.restart().asSeconds();
             if (playing) {
@@ -164,7 +180,7 @@ private:
     std::vector<Line> results;
     std::vector<HitRow> hits;
 
-    sf::FloatRect stepBtn, playBtn, patientTab, doctorTab, searchBox, searchBtn;
+    GuiRect stepBtn, playBtn, patientTab, doctorTab, searchBox, searchBtn;
     float rightX = 0.f, rightW = 0.f;
     sf::Vector2f mouse;
 
@@ -353,6 +369,38 @@ private:
     // ---------- input ----------
 
     void handleEvent(const sf::Event& e) {
+#if SFML_VERSION_MAJOR >= 3
+        if (e.is<sf::Event::Closed>()) {
+            window.close();
+        } else if (const auto* moved = e.getIf<sf::Event::MouseMoved>()) {
+            mouse = window.mapPixelToCoords(moved->position);
+        } else if (const auto* pressed = e.getIf<sf::Event::MouseButtonPressed>()) {
+            if (pressed->button == sf::Mouse::Button::Left) {
+                onClick(window.mapPixelToCoords(pressed->position));
+            }
+        } else if (const auto* scrolled = e.getIf<sf::Event::MouseWheelScrolled>()) {
+            sf::Vector2f p = window.mapPixelToCoords(scrolled->position);
+            if (p.x >= 412.f && p.x <= 892.f) {
+                int maxScroll = std::max(0, static_cast<int>(waiting.size()) - visibleQueueRows());
+                queueScroll -= static_cast<int>(scrolled->delta);
+                queueScroll = std::max(0, std::min(queueScroll, maxScroll));
+            }
+        } else if (const auto* entered = e.getIf<sf::Event::TextEntered>()) {
+            if (!inputFocused) return;
+            if (swallowSlash && entered->unicode == '/') {
+                swallowSlash = false;
+                return;
+            }
+            swallowSlash = false;
+            if (entered->unicode == 8) {
+                if (!query.empty()) query.pop_back();
+            } else if (entered->unicode >= 32 && entered->unicode < 127 && query.size() < 40) {
+                query += static_cast<char>(entered->unicode);
+            }
+        } else if (const auto* pressed = e.getIf<sf::Event::KeyPressed>()) {
+            onKey(pressed->code);
+        }
+#else
         switch (e.type) {
             case sf::Event::Closed:
                 window.close();
@@ -399,26 +447,27 @@ private:
             default:
                 break;
         }
+#endif
     }
 
     void onKey(sf::Keyboard::Key key) {
-        if (key == sf::Keyboard::Tab) {
+        if (key == sf::Keyboard::Key::Tab) {
             doctorMode = !doctorMode;
             if (hasSearched) runLookup();
             return;
         }
         if (inputFocused) {
-            if (key == sf::Keyboard::Enter) startSearch(query, doctorMode);
-            if (key == sf::Keyboard::Escape) inputFocused = false;
+            if (key == sf::Keyboard::Key::Enter) startSearch(query, doctorMode);
+            if (key == sf::Keyboard::Key::Escape) inputFocused = false;
             return;
         }
-        if (key == sf::Keyboard::Space) advance();
-        if (key == sf::Keyboard::P) playing = !playing;
-        if (key == sf::Keyboard::Slash) {
+        if (key == sf::Keyboard::Key::Space) advance();
+        if (key == sf::Keyboard::Key::P) playing = !playing;
+        if (key == sf::Keyboard::Key::Slash) {
             inputFocused = true;
             swallowSlash = true;
         }
-        if (key == sf::Keyboard::Escape) window.close();
+        if (key == sf::Keyboard::Key::Escape) window.close();
     }
 
     void onClick(sf::Vector2f p) {
@@ -441,21 +490,33 @@ private:
     // ---------- drawing ----------
 
     void text(const std::string& s, float x, float y, unsigned size, sf::Color c, bool bold = false) {
+#if SFML_VERSION_MAJOR >= 3
+        sf::Text t(font, s, size);
+#else
         sf::Text t(s, font, size);
+#endif
         t.setFillColor(c);
-        t.setPosition(x, y);
+        t.setPosition({x, y});
         if (bold) t.setStyle(sf::Text::Bold);
         window.draw(t);
     }
 
     float textWidth(const std::string& s, unsigned size) const {
+#if SFML_VERSION_MAJOR >= 3
+        sf::Text t(font, s, size);
+#else
         sf::Text t(s, font, size);
+#endif
+#if SFML_VERSION_MAJOR >= 3
+        return t.getLocalBounds().size.x;
+#else
         return t.getLocalBounds().width;
+#endif
     }
 
-    void rect(sf::FloatRect r, sf::Color fill, sf::Color outline = sf::Color::Transparent) {
+    void rect(GuiRect r, sf::Color fill, sf::Color outline = sf::Color::Transparent) {
         sf::RectangleShape shape({r.width, r.height});
-        shape.setPosition(r.left, r.top);
+        shape.setPosition({r.left, r.top});
         shape.setFillColor(fill);
         if (outline != sf::Color::Transparent) {
             shape.setOutlineColor(outline);
@@ -464,7 +525,7 @@ private:
         window.draw(shape);
     }
 
-    void button(sf::FloatRect r, const std::string& label, bool active) {
+    void button(GuiRect r, const std::string& label, bool active) {
         bool hot = r.contains(mouse);
         rect(r, active ? Col::accent : (hot ? Col::hover : Col::rowAlt), Col::edge);
         float w = textWidth(label, 15);
@@ -518,7 +579,7 @@ private:
         int i = 0;
         for (const Doctor& d : sim.getDoctors()) {
             if (y + rowH > PANEL_Y + PANEL_H - 6.f) break;
-            sf::FloatRect row(x + 6.f, y, w - 12.f, rowH - 4.f);
+            GuiRect row{x + 6.f, y, w - 12.f, rowH - 4.f};
             bool hot = row.contains(mouse);
             rect(row, hot ? Col::hover : (i % 2 ? Col::rowAlt : Col::panel));
             hits.push_back({row, true, d.name});
@@ -570,7 +631,7 @@ private:
             const Patient& p = waiting[i];
             const WaitEstimate* e = estimateFor(p);
 
-            sf::FloatRect row(x + 6.f, y, w - 12.f, QUEUE_ROW_H - 2.f);
+            GuiRect row{x + 6.f, y, w - 12.f, QUEUE_ROW_H - 2.f};
             bool hot = row.contains(mouse);
             rect(row, hot ? Col::hover : (i % 2 ? Col::rowAlt : Col::panel));
             hits.push_back({row, false, p.name});
@@ -658,7 +719,11 @@ bool loadFont(sf::Font& font) {
         "/usr/share/fonts/TTF/DejaVuSans.ttf",
     };
     for (const char* path : candidates) {
+#if SFML_VERSION_MAJOR >= 3
+        if (font.openFromFile(path)) return true;
+#else
         if (font.loadFromFile(path)) return true;
+#endif
     }
     return false;
 }
@@ -684,8 +749,13 @@ int main() {
 
     HospitalSimulation sim(patientTree, doctorTree, roster, scheduled);
 
+#if SFML_VERSION_MAJOR >= 3
+    sf::RenderWindow window(sf::VideoMode({WIN_W, WIN_H}), "Hospital Simulation",
+                            sf::Style::Titlebar | sf::Style::Close);
+#else
     sf::RenderWindow window(sf::VideoMode(WIN_W, WIN_H), "Hospital Simulation",
                             sf::Style::Titlebar | sf::Style::Close);
+#endif
     window.setFramerateLimit(60);
 
     App app(window, font, sim, patientTree, doctorTree);
