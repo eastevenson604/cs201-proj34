@@ -258,14 +258,7 @@ public:
             "1994-04-12", "1988-11-23", "2001-01-09", "1979-07-18", "1996-09-29"
         };
         for (int i = 0; i < extraArrivals; i++) {
-            // int idx = std::rand() % 5;
             Patient p = generatePatient();
-            /* p.name = sampleNames[idx];
-            p.age = 20 + (std::rand() % 55);
-            p.dob = sampleDobs[idx];
-            p.conditionLevel = 2 + (std::rand() % 7); // 2..8
-            p.arrivalTime = currentHour;
-            p.timeLimitToCritical = 2 + (std::rand() % 5); // 2..6 */
             admitPatient(p);
         }
 

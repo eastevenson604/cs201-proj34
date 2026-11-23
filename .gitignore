@@ -1,0 +1,15 @@
+# Build outputs
+*.exe
+*.o
+*.obj
+hospital
+hospital_gui
+
+# Runtime DLLs copied next to the exe (SFML + MinGW runtime)
+*.dll
+
+# Editor / OS clutter
+.vscode/
+*.swp
+Thumbs.db
+.DS_Store

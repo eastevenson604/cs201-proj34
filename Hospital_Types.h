@@ -11,7 +11,7 @@ struct Patient { //Patient data type
     std::string dob;       // format "YYYY-MM-DD"
     int conditionLevel;    // 0 -> 10, healthy -> critical
     int arrivalTime;     // time done as 0 -> 24
-    int timeLimitToCritical; // will start as a scaled version of intial condition level, maybe 0 -> 30 hours and 10 -> 0 hours, formula (30 - 3*level)
+    int timeLimitToCritical; // starts as 1 + conditionLevel
     bool beingTreated = false;
     std::string assignedDoctorName;
     std::string assignedDoctorDob;
