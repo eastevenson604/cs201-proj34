@@ -4,7 +4,41 @@ Project by Elias Stevenson, Zane Turkson-Ocran, and Caleb Lange
 
 1. How does your simulation work? Provide an example, describe the visual component
 
+Both patient records and doctor personnel profiles are indexed using custom B-Trees. Composite keys defined by tuple(name, age, dob) provide unique ordering
 
+Height Analysis: For 15 initial data inputs, the tree maintains a height of 1 (consisting of 2 total levels: 1 root node and 2–3 leaf nodes), keeping record lookups to at most 2 disk/memory node accesses.
+
+Discharged patients (conditionLevel = 0) remain indexed in the B-Tree for historical audit lookup, avoiding complex node deletion algorithms while ensuring seamless updates.
+
+Priority Queue (Max-Heap) Triage System
+Waiting patients are prioritized dynamically inside a max-heap priority queue using the comparator PatientPriorityCompare:
+
+Primary: Condition Level (1 to 10, highest).
+Secondary (Tie-breaker): Time Limit to Critical (smaller remaining time pops first).
+Tertiary (Tie-breaker): Arrival Time (FIFO order for identical conditions).
+
+Simulation Engine
+The simulation executes in discrete 1-hour time steps. Each invocation of HospitalSimulation::step() performs five sequential actions:
+
+Treated patients decreased condition by 2x doctor skill level.
+
+Patients at condition 0 are released from their doctor
+
+Doctors at the end of their shift release their patients back.
+
+Scheduled patients + random ones enter the clinic
+
+Avaliable doctors take top patient from priority queue
+
+SFML:
+
+"Being Seen" Panel: Displays active doctors, shift ranges, assigned patients, and real-time color-coded treatment progress bars.
+
+"Waiting Queue" Panel: Renders the priority queue wait list
+
+"Wait Time Estimator": Estimates wait time based on formula
+
+"BTree Search" Panel: Allows direct search of patient and doctor records.
 
 2. For your B-Tree, what value of t was chosen, and why?
 
