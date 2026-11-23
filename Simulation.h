@@ -10,6 +10,7 @@
 
 #include "BTree.h"
 #include "Hospital_Types.h"
+#include "Person_Generator.h"
 
 struct PatientPriorityCompare {
     // Returns true if 'a' has LOWER priority than 'b' (so 'b' pops first)
@@ -109,8 +110,8 @@ private:
     int randomArrivalCount() const {
         // 0: 20%, 1: 60%, 2: 20%
         int r = std::rand() % 100;
-        if (r < 20) return 0;
-        if (r < 80) return 1;
+        if (r < 40) return 0;
+        if (r < 90) return 1;
         return 2;
     }
 
@@ -257,14 +258,7 @@ public:
             "1994-04-12", "1988-11-23", "2001-01-09", "1979-07-18", "1996-09-29"
         };
         for (int i = 0; i < extraArrivals; i++) {
-            int idx = std::rand() % 5;
-            Patient p;
-            p.name = sampleNames[idx];
-            p.age = 20 + (std::rand() % 55);
-            p.dob = sampleDobs[idx];
-            p.conditionLevel = 2 + (std::rand() % 7); // 2..8
-            p.arrivalTime = currentHour;
-            p.timeLimitToCritical = 2 + (std::rand() % 5); // 2..6
+            Patient p = generatePatient();
             admitPatient(p);
         }
 
