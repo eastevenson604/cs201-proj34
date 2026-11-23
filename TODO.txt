@@ -11,9 +11,9 @@ Doctors seeing patients
 Handling discharged patients without a B-Tree delete
  }
 
-- Priority queue (heap) for patients 
+- Priority queue (heap) for patients [Zane]
 - Patient and Doctor data sets [ Elias ]
-- Patient queue position and wait time estimate visual component
+- Patient queue position and wait time estimate visual component [Zane]
 - Makefile
 - UML class diagram
 - Report
