@@ -155,6 +155,90 @@ public:
         return out;
     }
 
+    bool removePatient(const std::string& name, int age, const std::string& dob) {
+        Patient key{};
+        key.name = name;
+        key.age = age;
+        key.dob = dob;
+        bool removed = false;
+
+        for (auto it = activePatients.begin(); it != activePatients.end(); ++it) {
+            if (it->name != name || it->age != age || it->dob != dob) continue;
+
+            if (it->beingTreated) {
+                for (auto& doctor : doctorRoster) {
+                    if (doctor.name == it->assignedDoctorName &&
+                        doctor.dob == it->assignedDoctorDob &&
+                        doctor.currentPatientName == name &&
+                        doctor.currentPatientAge == age &&
+                        doctor.currentPatientDob == dob) {
+                        doctor.isBusy = false;
+                        doctor.currentPatientName.clear();
+                        doctor.currentPatientAge = 0;
+                        doctor.currentPatientDob.clear();
+                        syncDoctorToBTree(doctor);
+                        break;
+                    }
+                }
+            }
+            activePatients.erase(it);
+            removed = true;
+            break;
+        }
+
+        const auto scheduledEnd = std::remove_if(
+            scheduledPool.begin(), scheduledPool.end(),
+            [&](const Patient& p) { return p.name == name && p.age == age && p.dob == dob; });
+        if (scheduledEnd != scheduledPool.end()) {
+            scheduledPool.erase(scheduledEnd, scheduledPool.end());
+            removed = true;
+        }
+
+        const auto dischargedEnd = std::remove_if(
+            dischargedPatients.begin(), dischargedPatients.end(),
+            [&](const Patient& p) { return p.name == name && p.age == age && p.dob == dob; });
+        if (dischargedEnd != dischargedPatients.end()) {
+            dischargedPatients.erase(dischargedEnd, dischargedPatients.end());
+            removed = true;
+        }
+
+        removed = patientTree.remove(key) || removed;
+        rebuildWaitQueue();
+        return removed;
+    }
+
+    bool removeDoctor(const std::string& name, int age, const std::string& dob) {
+        Doctor key{};
+        key.name = name;
+        key.age = age;
+        key.dob = dob;
+        bool removed = false;
+
+        for (auto it = doctorRoster.begin(); it != doctorRoster.end(); ++it) {
+            if (it->name != name || it->age != age || it->dob != dob) continue;
+
+            if (it->isBusy) {
+                const int patientIndex = findPatientIndex(it->currentPatientName,
+                                                          it->currentPatientAge,
+                                                          it->currentPatientDob);
+                if (patientIndex != -1) {
+                    Patient& patient = activePatients[patientIndex];
+                    patient.beingTreated = false;
+                    patient.assignedDoctorName.clear();
+                    patient.assignedDoctorDob.clear();
+                    syncPatientToBTree(patient);
+                }
+            }
+            doctorRoster.erase(it);
+            removed = true;
+            break;
+        }
+
+        removed = doctorTree.remove(key) || removed;
+        rebuildWaitQueue();
+        return removed;
+    }
+
     void step() {
         std::cout << "\n=== Time Step: Hour " << currentHour << " ===\n";
 

@@ -7,6 +7,7 @@
  *
  * Controls: Space = advance one hour, P = play/pause, / = focus search,
  *           Tab = switch patient/doctor lookup, click a row to look it up,
+ *           Delete removes the exact full name in the selected tab;
  *           mouse wheel scrolls the queue.
  */
 
@@ -121,8 +122,9 @@ public:
         rightW = WIN_W - 16.f - rightX;
         patientTab = {rightX + 12.f, PANEL_Y + 44.f, 100.f, 28.f};
         doctorTab = {rightX + 116.f, PANEL_Y + 44.f, 100.f, 28.f};
-        searchBox = {rightX + 12.f, PANEL_Y + 82.f, rightW - 112.f, 34.f};
-        searchBtn = {rightX + rightW - 92.f, PANEL_Y + 82.f, 80.f, 34.f};
+        searchBox = {rightX + 12.f, PANEL_Y + 82.f, rightW - 178.f, 34.f};
+        searchBtn = {rightX + rightW - 160.f, PANEL_Y + 82.f, 72.f, 34.f};
+        deleteBtn = {rightX + rightW - 82.f, PANEL_Y + 82.f, 70.f, 34.f};
 
         sim.step();  // admit hour-0 arrivals so the board isn't empty
         refresh();
@@ -173,6 +175,7 @@ private:
     bool hasSearched = false;
     std::string query;
     std::string lastQuery;
+    std::string notice;
     int queueScroll = 0;
 
     std::vector<Patient> waiting;
@@ -180,7 +183,7 @@ private:
     std::vector<Line> results;
     std::vector<HitRow> hits;
 
-    GuiRect stepBtn, playBtn, patientTab, doctorTab, searchBox, searchBtn;
+    GuiRect stepBtn, playBtn, patientTab, doctorTab, searchBox, searchBtn, deleteBtn;
     float rightX = 0.f, rightW = 0.f;
     sf::Vector2f mouse;
 
@@ -243,11 +246,17 @@ private:
         lastQuery = q;
         doctorMode = forDoctor;
         hasSearched = true;
+        notice.clear();
         runLookup();
     }
 
     void runLookup() {
         results.clear();
+        if (!notice.empty()) {
+            addLine(notice, Col::warn);
+            addLine("", Col::text, 8);
+            notice.clear();
+        }
         std::string q = lower(trim(lastQuery));
         if (q.empty()) {
             addLine("Type a name and press Enter.", Col::muted);
@@ -366,6 +375,67 @@ private:
         if (found == 0) addLine("No doctor matching \"" + lastQuery + "\".", Col::muted);
     }
 
+    void deleteRecord() {
+        const std::string name = trim(query);
+        lastQuery = name;
+        hasSearched = true;
+        if (name.empty()) {
+            notice = "Search an exact full name before deleting.";
+            refresh();
+            return;
+        }
+
+        if (doctorMode) {
+            const Doctor* match = nullptr;
+            int matches = 0;
+            for (const Doctor& doctor : sim.getDoctors()) {
+                if (lower(doctor.name) == lower(name)) {
+                    match = &doctor;
+                    ++matches;
+                }
+            }
+            if (matches != 1) {
+                notice = matches == 0 ? "No doctor with that exact name to delete."
+                                      : "More than one doctor has that name; deletion cancelled.";
+            } else {
+                const std::string keyName = match->name;
+                const int age = match->age;
+                const std::string dob = match->dob;
+                notice = sim.removeDoctor(keyName, age, dob)
+                             ? "Deleted Dr. " + keyName + " from the simulation."
+                             : "Doctor was not found in the simulation.";
+            }
+        } else {
+            const Patient* match = nullptr;
+            int matches = 0;
+            const auto consider = [&](const std::vector<Patient>& patients) {
+                for (const Patient& patient : patients) {
+                    if (lower(patient.name) == lower(name)) {
+                        match = &patient;
+                        ++matches;
+                    }
+                }
+            };
+            consider(sim.getActivePatients());
+            consider(sim.getDischargedPatients());
+            consider(sim.getScheduledPatients());
+
+            if (matches != 1) {
+                notice = matches == 0 ? "No patient with that exact name to delete."
+                                      : "More than one patient has that name; deletion cancelled.";
+            } else {
+                const std::string keyName = match->name;
+                const int age = match->age;
+                const std::string dob = match->dob;
+                notice = sim.removePatient(keyName, age, dob)
+                             ? "Deleted " + keyName + " from the simulation."
+                             : "Patient was not found in the simulation.";
+            }
+        }
+
+        refresh();
+    }
+
     // ---------- input ----------
 
     void handleEvent(const sf::Event& e) {
@@ -477,6 +547,7 @@ private:
         if (doctorTab.contains(p)) { doctorMode = true; if (hasSearched) runLookup(); return; }
         if (searchBox.contains(p)) { inputFocused = true; return; }
         if (searchBtn.contains(p)) { startSearch(query, doctorMode); inputFocused = false; return; }
+        if (deleteBtn.contains(p)) { deleteRecord(); inputFocused = false; return; }
 
         inputFocused = false;
         for (const auto& h : hits) {
@@ -677,9 +748,10 @@ private:
         } else {
             // blink a caret while focused
             bool caret = inputFocused && (static_cast<int>(blink.getElapsedTime().asSeconds() * 2) % 2 == 0);
-            text(fit(shown, 26) + (caret ? "|" : ""), searchBox.left + 10.f, searchBox.top + 7.f, 15, Col::text);
+            text(fit(shown, 18) + (caret ? "|" : ""), searchBox.left + 10.f, searchBox.top + 7.f, 15, Col::text);
         }
         button(searchBtn, "Search", false);
+        button(deleteBtn, "Delete", false);
 
         float y = searchBox.top + searchBox.height + 16.f;
         if (!hasSearched) {
@@ -699,7 +771,7 @@ private:
 
     void drawFooter() {
         float y = PANEL_Y + PANEL_H + 12.f;
-        text("Space: next hour   P: play/pause   /: search   Tab: patient/doctor   Click a row to look it up",
+        text("Space: next hour   P: play/pause   /: search   Tab: patient/doctor   Delete requires an exact name",
              16.f, y, 13, Col::muted);
         text("Treatment time = ceil(condition / (2 x skill)) hours. Queue is projected in priority order "
              "across doctor shifts; new urgent arrivals can push estimates back.",
