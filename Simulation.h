@@ -34,6 +34,7 @@ private:
     std::vector<Patient> activePatients; // Tracks currently admitted (non-discharged) patients
     std::vector<Patient> dischargedPatients;
     std::priority_queue<Patient, std::vector<Patient>, PatientPriorityCompare> waitQueue;
+	std::unordered_map<int, std::optional<Patient>> rooms; // map of room numbers to patient occupants. 
 
     int currentHour = 0; // 0 -> 24
 
@@ -116,18 +117,22 @@ private:
     }
 
 public:
-    HospitalSimulation(BTree<Patient>& pTree,
-                       BTree<Doctor>& dTree,
-                       const std::vector<Doctor>& doctors,
-                       const std::vector<Patient>& patients)
+    HospitalSimulation(BTree<Patient>& pTree, // B-Tree that holds patients
+                       BTree<Doctor>& dTree, // B-Tree that holds doctors
+                       const std::vector<Doctor>& doctors, // list of doctors
+                       const std::vector<Patient>& patients) // list of patients
         : patientTree(pTree),
           doctorTree(dTree),
           doctorRoster(doctors),
-          scheduledPool(patients) {
-        for (const auto& d : doctorRoster) {
+          scheduledPool(patients) 
+		{ // Begin constructor body
+			for (const auto& d : doctorRoster) {
             syncDoctorToBTree(d);
-        }
-    }
+			}
+			for(unsigned int i = 0; i < doctors.size(); i++) { // Create a key in the rooms map for each doctor.
+			rooms[i+1] = std::nullopt; }  // Rooms are empty to start.  
+		}
+		
 
     int getHour() const { return currentHour; }
     size_t getWaitingCount() const { return waitQueue.size(); }
@@ -270,12 +275,12 @@ public:
         }
 
         // 2. Discharge patients with condition level 0 (without needing B-Tree delete)
-        for (auto& doc : doctorRoster) {
+        for (auto& doc : doctorRoster) { 
             if (doc.isBusy) {
                 int pIdx = findPatientIndex(doc.currentPatientName,
                                             doc.currentPatientAge,
                                             doc.currentPatientDob);
-                if (pIdx != -1 && activePatients[pIdx].conditionLevel == 0) {
+                if (pIdx != -1 && activePatients[pIdx].conditionLevel == 0) { // Free doctors who are working on patients with condition level 0.
                     doc.isBusy = false;
                     doc.currentPatientName.clear();
                     doc.currentPatientAge = 0;
@@ -286,14 +291,16 @@ public:
         }
 
         std::vector<Patient> stillActive;
-        for (auto& p : activePatients) {
+        for (auto& p : activePatients) { // Discharge patients with condition level 0.
             if (p.conditionLevel == 0) {
                 p.beingTreated = false;
                 p.assignedDoctorName.clear();
                 p.assignedDoctorDob.clear();
+				if(p.currentRoom != -1) // Check if patient was in a room.
+				{ rooms[p.currentRoom] = std::nullopt; } // Clear room that patient was in.
                 syncPatientToBTree(p);
                 dischargedPatients.push_back(p);
-                std::cout << "  [Discharge] " << p.name << " (" << p.dob << ")\n";
+                std::cout << "  [Discharge] " << p.name << " (" << p.dob << ")\n"; // TODO: actually delete patient from B-Tree
             } else {
                 stillActive.push_back(p);
             }
@@ -307,7 +314,9 @@ public:
                                             doc.currentPatientAge,
                                             doc.currentPatientDob);
                 if (pIdx != -1) {
-                    activePatients[pIdx].beingTreated = false;
+                    activePatients[pIdx].beingTreated = false; // Restore patient data to set for waiting patient.
+					rooms[activePatients[pIdx].currentRoom] = std::nullopt; // Clear room patient was in.
+					activePatients[pIdx].currentRoom = -1;
                     activePatients[pIdx].assignedDoctorName.clear();
                     activePatients[pIdx].assignedDoctorDob.clear();
                     syncPatientToBTree(activePatients[pIdx]);
@@ -349,10 +358,21 @@ public:
                 waitQueue.pop();
 
                 int pIdx = findPatientIndex(topPatient.name, topPatient.age, topPatient.dob);
-                if (pIdx != -1 && !activePatients[pIdx].beingTreated) {
+                if (pIdx != -1 && !activePatients[pIdx].beingTreated) { // Change patient data to reflect being treated.
                     activePatients[pIdx].beingTreated = true;
                     activePatients[pIdx].assignedDoctorName = doc.name;
                     activePatients[pIdx].assignedDoctorDob = doc.dob;
+					for(unsigned int i = 0; i < rooms.size(); i++) { // Assigning room; check for empty room iteratively
+						std::cout << "there are " << rooms.size() << " rooms, and i is " << i << "...";
+						if(!rooms.at(i+1).has_value()) { // If rooms[i+1] is empty (room #s start at 1), assign patient to that room.
+							activePatients[pIdx].currentRoom = i+1;
+							rooms[i+1] = activePatients[pIdx];
+							break; }
+							// Currently no error handling for when no room is available,
+							// # of rooms is same as # of doctors as described in the proposal, so this should be impossible.
+					}
+					std::cout << "[RAssign]" << activePatients[pIdx].name << " assigned to room " << activePatients[pIdx].currentRoom << "\n";
+					
                     syncPatientToBTree(activePatients[pIdx]);
 
                     doc.isBusy = true;
