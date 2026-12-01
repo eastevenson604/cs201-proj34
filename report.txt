@@ -44,6 +44,8 @@ SFML:
 
 "BTree Search" Panel: Allows direct search of patient and doctor records.
 
+"Doctor-Patient Lookup" Panel: Live search by first and/or last name. Each match is shown as a card linked by an arrow to the person they are paired with (a doctor to the patient they are seeing, a patient to the doctor treating them). If they are unpaired, it shows why (waiting in queue, available, off shift, discharged, not arrived).
+
 2. For your B-Tree, what value of t was chosen, and why?
 
 For the B-tree, a t of 3 was chosen. This gives each node a minimum of 3 children and a maximum of 6.
