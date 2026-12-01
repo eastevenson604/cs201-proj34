@@ -1,5 +1,5 @@
 CXX = g++
-CXXFLAGS = -std=c++17 -Wall -Wextra -g
+CXXFLAGS = -std=c++20 -Wall -Wextra -g
 TARGET = hospital
 SRC = hospital.cpp
 HEADERS = BTree.h Hospital_Types.h CSVLoader.h Person_Generator.h Simulation.h WaitEstimator.h
