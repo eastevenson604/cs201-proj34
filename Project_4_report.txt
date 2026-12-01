@@ -1,0 +1,13 @@
+CS 201 - 002
+Professor: Don Yessick
+Project by Elias Stevenson, Zane Turkson-Ocran, and Caleb Lange
+
+1. Our project now includes the ability to search up Doctors and Patients, delete Doctors and Patients from the simulation and BTree, and Patient Room Tracking.
+The search bar on the right has been added, and it allows you to search up Doctors and Patients via their name and see their status.
+The delete button can be used to delete Doctors or Patients when their full name is typed. This also removes them from the BTree.
+Lastly, You can now see which room the Patients are in on the left hand side.
+
+2.
+Patient + Doctor Lookup: Zane Turkson-Ocran
+Deletion: Caleb Lange
+Patient Room Tracking: Elias Stevenson
