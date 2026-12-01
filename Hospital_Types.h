@@ -12,6 +12,7 @@ struct Patient { //Patient data type
     int conditionLevel;    // 0 -> 10, healthy -> critical
     int arrivalTime;     // time done as 0 -> 24
     int timeLimitToCritical; // starts as 1 + conditionLevel
+	int currentRoom = -1; // -1 when not in a room
     bool beingTreated = false;
     std::string assignedDoctorName;
     std::string assignedDoctorDob;
