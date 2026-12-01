@@ -129,7 +129,7 @@ public:
 			for (const auto& d : doctorRoster) {
             syncDoctorToBTree(d);
 			}
-			for(int i = 0; i < doctors.size(); i++) { // Create a key in the rooms map for each doctor.
+			for(unsigned int i = 0; i < doctors.size(); i++) { // Create a key in the rooms map for each doctor.
 			rooms[i+1] = std::nullopt; }  // Rooms are empty to start.  
 		}
 		
@@ -364,7 +364,6 @@ public:
                     activePatients[pIdx].assignedDoctorDob = doc.dob;
 					for(unsigned int i = 0; i < rooms.size(); i++) { // Assigning room; check for empty room iteratively
 						std::cout << "there are " << rooms.size() << " rooms, and i is " << i << "...";
-						rooms[1] == std::nullopt;
 						if(!rooms.at(i+1).has_value()) { // If rooms[i+1] is empty (room #s start at 1), assign patient to that room.
 							activePatients[pIdx].currentRoom = i+1;
 							rooms[i+1] = activePatients[pIdx];
@@ -372,7 +371,7 @@ public:
 							// Currently no error handling for when no room is available,
 							// # of rooms is same as # of doctors as described in the proposal, so this should be impossible.
 					}
-					std::cout << "[RAssign] << activePatients[pIdx].name << " assigned to room " << activePatients[pIdx].currentRoom << "\n";
+					std::cout << "[RAssign]" << activePatients[pIdx].name << " assigned to room " << activePatients[pIdx].currentRoom << "\n";
 					
                     syncPatientToBTree(activePatients[pIdx]);
 
