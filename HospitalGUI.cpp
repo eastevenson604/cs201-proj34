@@ -3,14 +3,13 @@
  * Panels:
  *   Being Seen    - every doctor, their shift, and the patient they are treating
  *   Waiting Queue - patients in priority order with estimated wait (based on doctor skill)
- *   Lookup        - search a patient (who is treating them / how long) or a doctor
- *   Doctor-Patient Lookup (bottom) - live search by first and/or last name; shows each
- *                   match as a card linked to the doctor/patient they are paired with
+ *   Lookup        - search a patient or a doctor; each result is a card linked by an arrow
+ *                   to who they're paired with, plus extra details (mouse wheel scrolls)
  *
  * Controls: Space = advance one hour, P = play/pause, / = focus search,
  *           Tab = switch patient/doctor lookup, click a row to look it up,
  *           Delete removes the exact full name in the selected tab;
- *           mouse wheel scrolls the queue (or the pair cards when over the bottom panel).
+ *           mouse wheel scrolls the queue or the lookup results.
  */
 
 #include <SFML/Graphics.hpp>
@@ -33,7 +32,7 @@
 namespace {
 
 const unsigned WIN_W = 1280;
-const unsigned WIN_H = 910;
+const unsigned WIN_H = 760;
 
 namespace Col {
 const sf::Color bg(17, 21, 29);
@@ -83,41 +82,6 @@ std::string hoursText(int h) {
     return "~" + std::to_string(h) + "h";
 }
 
-// Lower-cased words of a name/query; punctuation such as "." and "," separates words
-std::vector<std::string> nameWords(const std::string& s) {
-    std::vector<std::string> out;
-    std::string cur;
-    for (char c : s) {
-        unsigned char u = static_cast<unsigned char>(c);
-        if (std::isalnum(u) || c == '\'' || c == '-') {
-            cur += static_cast<char>(std::tolower(u));
-        } else if (!cur.empty()) {
-            out.push_back(cur);
-            cur.clear();
-        }
-    }
-    if (!cur.empty()) out.push_back(cur);
-    return out;
-}
-
-// True when every query word is the start of some word in the name, so "liam", "carter",
-// "liam carter", "carter liam" and "l car" all find "Liam Carter".
-bool nameMatches(const std::string& name, const std::vector<std::string>& queryWords) {
-    if (queryWords.empty()) return false;
-    std::vector<std::string> words = nameWords(name);
-    for (const std::string& q : queryWords) {
-        bool hit = false;
-        for (const std::string& w : words) {
-            if (w.compare(0, q.size(), q) == 0) {
-                hit = true;
-                break;
-            }
-        }
-        if (!hit) return false;
-    }
-    return true;
-}
-
 sf::Color conditionColor(int c) {
     if (c >= 7) return Col::bad;
     if (c >= 4) return Col::warn;
@@ -148,7 +112,7 @@ struct HitRow {
     std::string name;
 };
 
-// One search match in the Doctor-Patient Lookup panel: the person found on the left,
+// One lookup result: the person found, linked to whoever they are paired with
 // linked to whoever they are paired with on the right (or a status card if nobody).
 struct PairCard {
     bool doctor = false;        // the matched person is a doctor
@@ -167,6 +131,13 @@ struct PairCard {
     sf::Color statusColor = sf::Color::White;
 };
 
+// One entry in the right-hand Lookup results: either a pair of linked cards or a text line
+struct LookupItem {
+    bool isCard = false;
+    PairCard pair;
+    Line line;
+};
+
 class App {
 public:
     App(sf::RenderWindow& w, const sf::Font& f, HospitalSimulation& s,
@@ -183,8 +154,6 @@ public:
         searchBtn = {rightX + rightW - 160.f, PANEL_Y + 82.f, 72.f, 34.f};
         deleteBtn = {rightX + rightW - 82.f, PANEL_Y + 82.f, 70.f, 34.f};
 
-        pairPanel = {16.f, PAIR_Y, WIN_W - 32.f, PAIR_H};
-        pairBox = {pairPanel.left + 12.f, PAIR_Y + 44.f, 250.f, 34.f};
 
         sim.step();  // admit hour-0 arrivals so the board isn't empty
         refresh();
@@ -221,8 +190,8 @@ private:
     static constexpr float PANEL_H = 630.f;
     static constexpr float STEP_SECONDS = 1.0f;
     static constexpr float QUEUE_ROW_H = 30.f;
-    static constexpr float PAIR_Y = PANEL_Y + PANEL_H + 10.f;
-    static constexpr float PAIR_H = 150.f;
+    static constexpr float LOOKUP_CARD_H = 76.f;  // card height in the right-hand Lookup panel
+    static constexpr float LOOKUP_LINK_H = 30.f;  // gap holding the arrow between its two cards
 
     sf::RenderWindow& window;
     const sf::Font& font;
@@ -239,17 +208,14 @@ private:
     std::string lastQuery;
     std::string notice;
     int queueScroll = 0;
-    bool pairFocused = false;
-    std::string pairQuery;
-    int pairScroll = 0;
 
     std::vector<Patient> waiting;
     std::vector<WaitEstimate> estimates;
-    std::vector<Line> results;
+    std::vector<LookupItem> results;
+    int lookupScroll = 0;  // index of the first result item shown in the Lookup panel
     std::vector<HitRow> hits;
 
     GuiRect stepBtn, playBtn, patientTab, doctorTab, searchBox, searchBtn, deleteBtn;
-    GuiRect pairPanel, pairBox;
     float rightX = 0.f, rightW = 0.f;
     sf::Vector2f mouse;
 
@@ -301,10 +267,24 @@ private:
         while (remaining.size() > maxChars) {
             size_t cut = remaining.find_last_of(' ', maxChars);
             if (cut == std::string::npos || cut == 0) cut = maxChars;
-            results.push_back({remaining.substr(0, cut), c, size});
+            pushLine({remaining.substr(0, cut), c, size});
             remaining = "  " + trim(remaining.substr(cut));
         }
-        results.push_back({remaining, c, size});
+        pushLine({remaining, c, size});
+    }
+
+    void pushLine(const Line& l) {
+        LookupItem item;
+        item.line = l;
+        results.push_back(item);
+    }
+
+    // Linked doctor/patient cards for one result
+    void addCard(const PairCard& c) {
+        LookupItem item;
+        item.isCard = true;
+        item.pair = c;
+        results.push_back(item);
     }
 
     void startSearch(const std::string& q, bool forDoctor) {
@@ -312,8 +292,15 @@ private:
         lastQuery = q;
         doctorMode = forDoctor;
         hasSearched = true;
+        lookupScroll = 0;
         notice.clear();
         runLookup();
+    }
+
+    void setLookupMode(bool forDoctor) {
+        doctorMode = forDoctor;
+        lookupScroll = 0;
+        if (hasSearched) runLookup();
     }
 
     void runLookup() {
@@ -325,7 +312,7 @@ private:
         }
         std::string q = lower(trim(lastQuery));
         if (q.empty()) {
-            addLine("Type a name and press Enter.", Col::muted);
+            addLine("Type a name - results update as you type.", Col::muted);
             return;
         }
         if (doctorMode) {
@@ -340,34 +327,17 @@ private:
         const Patient* rec = patientTree.search(p);
         const Patient& r = rec ? *rec : p;
 
-        addLine(r.name + "  (age " + std::to_string(r.age) + ", " + r.dob + ")", Col::accent, 16);
-        addLine("Condition " + std::to_string(r.conditionLevel) + "/10, critical in " +
-                    std::to_string(r.timeLimitToCritical) + "h",
-                conditionColor(r.conditionLevel));
-
-        if (r.beingTreated) {
-            const Doctor* d = WaitTime::findDoctor(sim.getDoctors(), r.assignedDoctorName,
-                                                   r.assignedDoctorDob);
-            int skill = d ? d->skillLevel : 1;
-            addLine("BEING SEEN by Dr. " + r.assignedDoctorName + " (skill " +
-                        std::to_string(skill) + ")",
-                    Col::good);
-            addLine("Estimated time until discharge: " +
-                        hoursText(WaitTime::remainingTreatment(r, sim.getDoctors())),
-                    Col::text);
-        } else {
-            int pos = queuePosition(r);
+        addCard(patientPair(r, 0));
+        addLine("Born " + r.dob + " - critical in " + std::to_string(r.timeLimitToCritical) + "h",
+                conditionColor(r.conditionLevel), 13);
+        if (!r.beingTreated) {
             const WaitEstimate* e = estimateFor(r);
-            addLine("WAITING - queue position #" + std::to_string(pos) + " of " +
-                        std::to_string(waiting.size()),
-                    Col::warn);
             if (e && e->waitHours >= 0) {
-                addLine("Estimated wait: " + hoursText(e->waitHours) + ", likely Dr. " +
-                            e->doctorName + " (skill " + std::to_string(e->doctorSkill) + ")",
-                        Col::text);
-                addLine("Then " + hoursText(e->treatHours) + " of treatment", Col::muted);
-            } else {
-                addLine("Estimated wait: unknown (no doctor on shift soon)", Col::bad);
+                addLine("Queue #" + std::to_string(queuePosition(r)) + " of " +
+                            std::to_string(waiting.size()) + ", then " + hoursText(e->treatHours) +
+                            " of treatment (Dr. " + e->doctorName + ", skill " +
+                            std::to_string(e->doctorSkill) + ")",
+                        Col::muted, 13);
             }
         }
         addLine("", Col::text, 8);
@@ -382,15 +352,17 @@ private:
         }
         for (const Patient& p : sim.getDischargedPatients()) {
             if (lower(p.name).find(q) == std::string::npos) continue;
-            addLine(p.name + "  (age " + std::to_string(p.age) + ", " + p.dob + ")", Col::accent, 16);
-            addLine("Discharged", Col::good);
+            addCard(patientPair(p, 2));
+            addLine("Born " + p.dob, Col::muted, 13);
             addLine("", Col::text, 8);
             found++;
         }
         for (const Patient& p : sim.getScheduledPatients()) {
             if (lower(p.name).find(q) == std::string::npos) continue;
-            addLine(p.name + "  (age " + std::to_string(p.age) + ", " + p.dob + ")", Col::accent, 16);
-            addLine("Not arrived yet - expected at " + hourLabel(p.arrivalTime), Col::muted);
+            addCard(patientPair(p, 1));
+            addLine("Born " + p.dob + " - arrives at condition " + std::to_string(p.conditionLevel) +
+                        "/10",
+                    Col::muted, 13);
             addLine("", Col::text, 8);
             found++;
         }
@@ -405,26 +377,12 @@ private:
 
             const Doctor* rec = doctorTree.search(d);
             const Doctor& r = rec ? *rec : d;
-            bool on = WaitTime::onShift(r, shownHour());
 
-            addLine("Dr. " + r.name + "  (age " + std::to_string(r.age) + ", " + r.dob + ")",
-                    Col::accent, 16);
-            addLine("Skill " + std::to_string(r.skillLevel) + " - treats a condition-10 patient in " +
+            addCard(doctorPair(r));
+            addLine("Age " + std::to_string(r.age) + ", born " + r.dob +
+                        " - treats a condition-10 patient in " +
                         hoursText(WaitTime::treatmentHours(10, r.skillLevel)),
-                    Col::text);
-            addLine("Shift " + hourLabel(r.shiftStart) + " - " + hourLabel(r.shiftEnd) +
-                        (on ? "  (on shift)" : "  (off shift)"),
-                    on ? Col::good : Col::muted);
-
-            if (r.isBusy) {
-                const Patient* p = WaitTime::findPatient(sim.getActivePatients(), r.currentPatientName,
-                                                         r.currentPatientAge, r.currentPatientDob);
-                std::string left = p ? hoursText(WaitTime::remainingTreatment(*p, sim.getDoctors()))
-                                     : "unknown";
-                addLine("Treating " + r.currentPatientName + " - " + left + " left", Col::warn);
-            } else if (on) {
-                addLine("Available now", Col::good);
-            }
+                    Col::muted, 13);
 
             std::string upcoming;
             int count = 0;
@@ -435,7 +393,7 @@ private:
                     if (++count == 4) break;
                 }
             }
-            if (count > 0) addLine("Projected next: " + upcoming, Col::muted);
+            if (count > 0) addLine("Projected next: " + upcoming, Col::muted, 13);
             addLine("", Col::text, 8);
         }
         if (found == 0) addLine("No doctor matching \"" + lastQuery + "\".", Col::muted);
@@ -582,38 +540,10 @@ private:
         return c;
     }
 
-    // Everyone whose first/last name matches the bottom search box, doctors first.
-    // Prefixing the query with "Dr" limits the search to doctors.
-    std::vector<PairCard> collectPairs() const {
-        std::vector<PairCard> out;
-        std::vector<std::string> q = nameWords(pairQuery);
-        bool doctorsOnly = false;
-        if (q.size() > 1 && (q[0] == "dr" || q[0] == "doctor")) {
-            q.erase(q.begin());
-            doctorsOnly = true;
-        }
-        if (q.empty()) return out;
-
-        for (const Doctor& d : sim.getDoctors()) {
-            if (nameMatches(d.name, q)) out.push_back(doctorPair(d));
-        }
-        if (doctorsOnly) return out;
-        for (const Patient& p : sim.getActivePatients()) {
-            if (nameMatches(p.name, q)) out.push_back(patientPair(p, 0));
-        }
-        for (const Patient& p : sim.getScheduledPatients()) {
-            if (nameMatches(p.name, q)) out.push_back(patientPair(p, 1));
-        }
-        for (const Patient& p : sim.getDischargedPatients()) {
-            if (nameMatches(p.name, q)) out.push_back(patientPair(p, 2));
-        }
-        return out;
-    }
-
     // ---------- input ----------
 
     void onText(std::uint32_t unicode) {
-        std::string* target = inputFocused ? &query : (pairFocused ? &pairQuery : nullptr);
+        std::string* target = inputFocused ? &query : nullptr;
         if (!target) return;
         if (swallowSlash && unicode == '/') {
             swallowSlash = false;
@@ -625,13 +555,24 @@ private:
         } else if (unicode >= 32 && unicode < 127 && target->size() < 40) {
             *target += static_cast<char>(unicode);
         }
-        if (target == &pairQuery) pairScroll = 0;
+        startSearch(query, doctorMode);  // live search: results update as you type
     }
 
     void onWheel(sf::Vector2f p, float delta) {
-        if (pairPanel.contains(p)) {
-            pairScroll -= static_cast<int>(delta);  // clamped when drawn
-            pairScroll = std::max(0, pairScroll);
+        if (p.x >= rightX && p.x <= rightX + rightW && p.y >= PANEL_Y && p.y <= PANEL_Y + PANEL_H) {
+            // jump one result (card) at a time
+            int n = static_cast<int>(results.size());
+            if (delta < 0) {
+                for (int i = lookupScroll + 1; i < n; i++) {
+                    if (results[i].isCard) { lookupScroll = i; break; }
+                }
+            } else if (delta > 0) {
+                int target = 0;
+                for (int i = std::min(lookupScroll, n) - 1; i > 0; i--) {
+                    if (results[i].isCard) { target = i; break; }
+                }
+                lookupScroll = target;
+            }
             return;
         }
         if (p.x >= 412.f && p.x <= 892.f) {
@@ -695,8 +636,7 @@ private:
 
     void onKey(sf::Keyboard::Key key) {
         if (key == sf::Keyboard::Key::Tab) {
-            doctorMode = !doctorMode;
-            if (hasSearched) runLookup();
+            setLookupMode(!doctorMode);
             return;
         }
         if (inputFocused) {
@@ -704,15 +644,10 @@ private:
             if (key == sf::Keyboard::Key::Escape) inputFocused = false;
             return;
         }
-        if (pairFocused) {  // results update live; Enter/Escape just leave the box
-            if (key == sf::Keyboard::Key::Enter || key == sf::Keyboard::Key::Escape) pairFocused = false;
-            return;
-        }
         if (key == sf::Keyboard::Key::Space) advance();
         if (key == sf::Keyboard::Key::P) playing = !playing;
         if (key == sf::Keyboard::Key::Slash) {
             inputFocused = true;
-            pairFocused = false;
             swallowSlash = true;
         }
         if (key == sf::Keyboard::Key::Escape) window.close();
@@ -721,15 +656,13 @@ private:
     void onClick(sf::Vector2f p) {
         if (stepBtn.contains(p)) { advance(); return; }
         if (playBtn.contains(p)) { playing = !playing; return; }
-        if (patientTab.contains(p)) { doctorMode = false; if (hasSearched) runLookup(); return; }
-        if (doctorTab.contains(p)) { doctorMode = true; if (hasSearched) runLookup(); return; }
-        if (searchBox.contains(p)) { inputFocused = true; pairFocused = false; return; }
+        if (patientTab.contains(p)) { setLookupMode(false); return; }
+        if (doctorTab.contains(p)) { setLookupMode(true); return; }
+        if (searchBox.contains(p)) { inputFocused = true; return; }
         if (searchBtn.contains(p)) { startSearch(query, doctorMode); inputFocused = false; return; }
         if (deleteBtn.contains(p)) { deleteRecord(); inputFocused = false; return; }
-        if (pairBox.contains(p)) { pairFocused = true; inputFocused = false; return; }
 
         inputFocused = false;
-        pairFocused = false;
         for (const auto& h : hits) {
             if (h.rect.contains(p)) {
                 startSearch(h.name, h.doctor);
@@ -802,7 +735,6 @@ private:
         drawBeingSeen();
         drawQueue();
         drawLookup();
-        drawPairs();
         drawFooter();
         window.display();
     }
@@ -936,17 +868,65 @@ private:
 
         float y = searchBox.top + searchBox.height + 16.f;
         if (!hasSearched) {
-            text("Click a row in either list, or type a", rightX + 14.f, y, 14, Col::muted);
-            text("name and press Enter.", rightX + 14.f, y + 20.f, 14, Col::muted);
+            text("Click a row in either list, or start", rightX + 14.f, y, 14, Col::muted);
+            text("typing a name - results update live.", rightX + 14.f, y + 20.f, 14, Col::muted);
             return;
         }
-        for (const Line& l : results) {
-            if (y + l.size + 6.f > PANEL_Y + PANEL_H - 6.f) {
-                text("...", rightX + 14.f, y, 14, Col::muted);
+
+        const float x = rightX + 14.f, w = rightW - 28.f;
+        const float bottom = PANEL_Y + PANEL_H - 8.f;
+        const float moreH = 18.f;  // room kept for the "more below" hint
+        lookupScroll = std::max(0, std::min(lookupScroll, static_cast<int>(results.size()) - 1));
+        if (lookupScroll > 0) {
+            text("^ more above (scroll up)", x, y - 4.f, 12, Col::muted);
+            y += moreH - 4.f;
+        }
+        for (size_t i = static_cast<size_t>(lookupScroll); i < results.size(); i++) {
+            const LookupItem& item = results[i];
+            float h = item.isCard ? LOOKUP_CARD_H * 2.f + LOOKUP_LINK_H + 6.f : item.line.size + 6.f;
+            bool last = i + 1 == results.size();
+            if (y + h > bottom - (last ? 0.f : moreH)) {
+                text("v more below (scroll down)", x, bottom - 14.f, 12, Col::muted);
                 break;
             }
-            text(l.text, rightX + 14.f, y, l.size, l.color);
-            y += l.size + 6.f;
+            if (item.isCard) {
+                const PairCard& c = item.pair;
+                GuiRect self{x, y, w, LOOKUP_CARD_H};
+                GuiRect other{x, y + LOOKUP_CARD_H + LOOKUP_LINK_H, w, LOOKUP_CARD_H};
+                vconnector(x + 30.f, self.top + self.height + 3.f, other.top - 3.f, c.linked, c.verb);
+                pairCards(c, self, other);
+            } else {
+                text(item.line.text, x, y, item.line.size, item.line.color);
+            }
+            y += h;
+        }
+    }
+
+    // Matched person's card plus the counterpart card (or a status card if unpaired)
+    void pairCards(const PairCard& c, GuiRect self, GuiRect other) {
+        std::string selfLookup = c.doctor ? c.name.substr(4) : c.name;  // strip "Dr. "
+        personCard(self, c.doctor, c.name, c.meta, c.cond, selfLookup);
+        if (c.linked) {
+            std::string otherLookup = c.doctor ? c.otherName : c.otherName.substr(4);
+            personCard(other, !c.doctor, c.otherName, c.otherMeta, c.otherCond, otherLookup);
+        } else {
+            statusCard(other, c);
+        }
+    }
+
+    // Arrow pointing down from a result card to its counterpart; dashed when unpaired
+    void vconnector(float x, float y0, float y1, bool linked, const std::string& label) {
+        if (linked) {
+            rect({x - 1.f, y0, 2.f, y1 - y0 - 8.f}, Col::good);
+            sf::ConvexShape head(3);
+            head.setPoint(0, {x, y1});
+            head.setPoint(1, {x - 6.f, y1 - 9.f});
+            head.setPoint(2, {x + 6.f, y1 - 9.f});
+            head.setFillColor(Col::good);
+            window.draw(head);
+            text(label, x + 12.f, (y0 + y1) / 2.f - 9.f, 12, Col::good);
+        } else {
+            for (float yy = y0; yy < y1; yy += 9.f) rect({x - 1.f, yy, 2.f, std::min(5.f, y1 - yy)}, Col::edge);
         }
     }
 
@@ -964,15 +944,17 @@ private:
         size_t metaChars = static_cast<size_t>((r.width - 24.f) / 6.4f);
         text(isDoctor ? "DOCTOR" : "PATIENT", r.left + 14.f, r.top + 8.f, 11, role, true);
         text(fit(name, nameChars), r.left + 14.f, r.top + 26.f, 16, Col::text, true);
-        text(fit(meta, metaChars), r.left + 14.f, r.top + 52.f, 12, Col::muted);
-        if (cond >= 0) conditionBar(r.left + 14.f, r.top + r.height - 16.f, r.width - 28.f, cond);
+        text(fit(meta, metaChars), r.left + 14.f, r.top + 49.f, 12, Col::muted);
+        if (cond >= 0) conditionBar(r.left + 14.f, r.top + r.height - 11.f, r.width - 28.f, cond);
     }
 
     // Placeholder in the counterpart slot when the person isn't paired with anyone
     void statusCard(GuiRect r, const PairCard& c) {
         rect(r, Col::panel, Col::edge);
         size_t chars = static_cast<size_t>((r.width - 24.f) / 6.6f);
-        text(fit(c.status, chars), r.left + 12.f, r.top + 22.f, 15, c.statusColor, true);
+        // vertically centre the (up to) three lines so short cards still fit
+        const float base = r.top + std::max(4.f, (r.height - 68.f) / 2.f);
+        text(fit(c.status, chars), r.left + 12.f, base, 15, c.statusColor, true);
         // wrap the detail onto at most two lines
         std::string d = c.detail, second;
         if (d.size() > chars) {
@@ -981,106 +963,12 @@ private:
             second = trim(d.substr(cut));
             d = d.substr(0, cut);
         }
-        text(d, r.left + 12.f, r.top + 48.f, 12, Col::muted);
-        if (!second.empty()) text(fit(second, chars), r.left + 12.f, r.top + 66.f, 12, Col::muted);
-    }
-
-    // Horizontal connector between the two cards; solid arrow when linked, dashed when not
-    void connector(float x0, float x1, float y, bool linked, const std::string& label) {
-        if (linked) {
-            rect({x0, y - 1.f, x1 - x0 - 8.f, 2.f}, Col::good);
-            sf::ConvexShape head(3);
-            head.setPoint(0, {x1, y});
-            head.setPoint(1, {x1 - 9.f, y - 6.f});
-            head.setPoint(2, {x1 - 9.f, y + 6.f});
-            head.setFillColor(Col::good);
-            window.draw(head);
-            float w = textWidth(label, 11);
-            text(label, x0 + (x1 - x0 - w) / 2.f, y - 20.f, 11, Col::good);
-        } else {
-            for (float x = x0; x < x1; x += 9.f) rect({x, y - 1.f, std::min(5.f, x1 - x), 2.f}, Col::edge);
-        }
-    }
-
-    void drawPairs() {
-        const GuiRect& P = pairPanel;
-        rect(P, Col::panel, Col::edge);
-        text("Doctor-Patient Lookup", P.left + 12.f, P.top + 8.f, 19, Col::text, true);
-        text("who is with whom - search by first and/or last name",
-             P.left + 24.f + textWidth("Doctor-Patient Lookup", 19), P.top + 13.f, 13, Col::muted);
-
-        // search box
-        rect(pairBox, Col::bg, pairFocused ? Col::accent : Col::edge);
-        if (pairQuery.empty() && !pairFocused) {
-            text("e.g. Liam, Carter, Dr Nair", pairBox.left + 10.f, pairBox.top + 7.f, 15, Col::muted);
-        } else {
-            bool caret = pairFocused && (static_cast<int>(blink.getElapsedTime().asSeconds() * 2) % 2 == 0);
-            std::string shown = pairQuery.size() > 24 ? "..." + pairQuery.substr(pairQuery.size() - 21)
-                                                      : pairQuery;
-            text(shown + (caret ? "|" : ""), pairBox.left + 10.f, pairBox.top + 7.f, 15, Col::text);
-        }
-
-        std::vector<PairCard> pairs = collectPairs();
-        const float areaX = pairBox.left + pairBox.width + 22.f;
-        const float areaW = P.left + P.width - 12.f - areaX;
-        const float cardY = P.top + 44.f, cardH = P.height - 54.f;
-
-        std::string count;
-        if (pairQuery.find_first_not_of(" \t") == std::string::npos) {
-            count = "Live search - results update as you type";
-        } else {
-            count = std::to_string(pairs.size()) + (pairs.size() == 1 ? " match" : " matches");
-        }
-        text(count, pairBox.left, pairBox.top + 44.f, 13, Col::muted);
-        text("Click a card for full details", pairBox.left, pairBox.top + 64.f, 13, Col::muted);
-
-        if (pairs.empty()) {
-            std::string msg = count.rfind("Live", 0) == 0
-                                  ? "Type a doctor's or patient's name to see who they are paired with."
-                                  : "No doctor or patient matching \"" + trim(pairQuery) + "\".";
-            text(msg, areaX + 8.f, cardY + cardH / 2.f - 10.f, 15, Col::muted);
-            return;
-        }
-
-        const int perRow = 2;
-        const int rows = (static_cast<int>(pairs.size()) + perRow - 1) / perRow;
-        pairScroll = std::max(0, std::min(pairScroll, rows - 1));
-        if (rows > 1) {
-            int first = pairScroll * perRow + 1;
-            int last = std::min(static_cast<int>(pairs.size()), first + perRow - 1);
-            std::string more = std::to_string(first) + "-" + std::to_string(last) + " of " +
-                               std::to_string(pairs.size()) + " (scroll)";
-            text(more, P.left + P.width - 14.f - textWidth(more, 12), P.top + 13.f, 12, Col::muted);
-        }
-
-        const float gap = 16.f;
-        const float pairW = (areaW - gap * (perRow - 1)) / perRow;
-        const float arrowW = 56.f;
-        const float leftW = (pairW - arrowW) * 0.48f;
-        const float rightW2 = pairW - arrowW - leftW;
-
-        for (int k = 0; k < perRow; k++) {
-            size_t idx = static_cast<size_t>(pairScroll * perRow + k);
-            if (idx >= pairs.size()) break;
-            const PairCard& c = pairs[idx];
-            float x = areaX + k * (pairW + gap);
-
-            std::string selfLookup = c.doctor ? c.name.substr(4) : c.name;  // strip "Dr. "
-            personCard({x, cardY, leftW, cardH}, c.doctor, c.name, c.meta, c.cond, selfLookup);
-
-            GuiRect other{x + leftW + arrowW, cardY, rightW2, cardH};
-            connector(x + leftW + 6.f, other.left - 6.f, cardY + cardH / 2.f, c.linked, c.verb);
-            if (c.linked) {
-                std::string otherLookup = c.doctor ? c.otherName : c.otherName.substr(4);
-                personCard(other, !c.doctor, c.otherName, c.otherMeta, c.otherCond, otherLookup);
-            } else {
-                statusCard(other, c);
-            }
-        }
+        text(d, r.left + 12.f, base + 26.f, 12, Col::muted);
+        if (!second.empty()) text(fit(second, chars), r.left + 12.f, base + 44.f, 12, Col::muted);
     }
 
     void drawFooter() {
-        float y = PAIR_Y + PAIR_H + 10.f;
+        float y = PANEL_Y + PANEL_H + 12.f;
         text("Space: next hour   P: play/pause   /: search   Tab: patient/doctor   Delete requires an exact name",
              16.f, y, 13, Col::muted);
         text("Treatment time = ceil(condition / (2 x skill)) hours. Queue is projected in priority order "
