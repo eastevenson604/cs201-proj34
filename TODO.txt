@@ -4,17 +4,5 @@ more things or break tasks into subtasks as you see fit. **
 
 TODO:
 
-
-{ 
-
- }
-
-- Patient and Doctor data sets [ Elias ]
-- UML class diagram
-- Report
-
-
-POTENTIAL REWORKS (not needed)
-- Doctor shifts (right now all doctors start at a random hour, i want to try making 
-the first two guaranteed to be starting at 0 and 13 so that all hours have at least one doctor).
-Also, maybe shifts could only start at 0, 7, 13, or 19 instead of any hour, but that's not integral to the simulation.
+- UML Diagram [ Elias ]
+- Clean up Makefile
